@@ -139,7 +139,7 @@ export function convertYamlProxyToObject(p) {
             };
         }
         case 'trojan': {
-            const tlsEnabled = !!p.tls;
+            const tlsEnabled = p.tls !== false;
             const reality = p['reality-opts'];
             const supportX25519Mlkem768 = parseBool(reality?.['support-x25519mlkem768']);
             const tls = tlsEnabled
@@ -196,6 +196,7 @@ export function convertYamlProxyToObject(p) {
                 tls,
                 transport,
                 flow: p.flow ?? undefined,
+                udp: typeof p.udp !== 'undefined' ? !!p.udp : undefined,
                 alpn: toArray(p.alpn)
             };
         }

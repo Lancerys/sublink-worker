@@ -67,6 +67,10 @@ Sing-Box • Clash • Xray/V2Ray • Surge
 - Multi-language support (Chinese, English, Persian, Russian)
 - Web interface with predefined rule sets and customizable policy groups
 
+## Clash: Keep Only Shadowsocks and Trojan
+
+Under Advanced options → General settings, select **Clash: keep only Shadowsocks and Trojan**. This adds `ss_trojan_only=true` to the Clash output link. The Worker downloads and filters the source on each subscription refresh, rather than asking the client to import the unfiltered source. Policy groups are rebuilt using the retained nodes; the original source stays unchanged. Leave the option off to keep the default behavior.
+
 ## 🤝 Contributing
 
 Issues and Pull Requests are welcome to improve this project.
