@@ -32,4 +32,25 @@ describe('formLogic toString fix', () => {
     expect(typeof data.toggleAccordion).toBe('function');
     expect(data.showAdvanced).toBe(false);
   });
+  it('uses one protocol selection for all four generated links', async () => {
+    const window = {
+      location: { origin: 'https://example.com', search: '' },
+      APP_TRANSLATIONS: {},
+      SUBSCRIPTION_PROTOCOLS: [{ id: 'ss' }, { id: 'trojan' }, { id: 'vmess' }],
+      DEFAULT_PROTOCOL_IDS: ['ss', 'trojan']
+    };
+    const document = { querySelector: () => null };
+    const run = new Function('window', 'document', 'setTimeout', '(' + formLogicFn.toString() + ')();');
+    run(window, document, () => {});
+    const data = window.formData();
+    data.protocolOptions = window.SUBSCRIPTION_PROTOCOLS;
+    data.populateFormFromUrl(new URL('https://example.com/clash?config=SSLINK&protocols=vmess'));
+    await data.submitForm();
+    expect(Object.keys(data.generatedLinks).sort()).toEqual(['clash', 'singbox', 'surge', 'xray']);
+    for (const link of Object.values(data.generatedLinks)) {
+      expect(new URL(link).searchParams.get('protocols')).toBe('vmess');
+    }
+    data.populateFormFromUrl(new URL('https://example.com/clash?config=SSLINK&ss_trojan_only=true'));
+    expect(data.selectedProtocols).toEqual(['ss', 'trojan']);
+  });
 });

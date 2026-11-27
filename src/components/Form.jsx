@@ -4,6 +4,7 @@ import { PREDEFINED_RULE_SETS, UNIFIED_RULES } from '../config/index.js';
 import { CustomRules } from './CustomRules.jsx';
 import { TextareaWithActions } from './TextareaWithActions.jsx';
 import { ValidatedTextarea } from './ValidatedTextarea.jsx';
+import { SUBSCRIPTION_PROTOCOLS, DEFAULT_PROTOCOL_IDS } from '../config/protocolFilter.js';
 import { formLogicFn } from './formLogic.js';
 
 const LINK_FIELDS = [
@@ -27,6 +28,7 @@ export const Form = (props) => {
     confirmClearConfig: t('confirmClearConfig'),
     confirmClearAll: t('confirmClearAll'),
     errorGeneratingLinks: t('errorGeneratingLinks'),
+    selectAtLeastOneProtocol: t('selectAtLeastOneProtocol'),
     shortenLinks: t('shortenLinks'),
     shortening: t('shortening'),
     alreadyShortened: t('alreadyShortened'),
@@ -40,6 +42,8 @@ export const Form = (props) => {
   const scriptContent = `
     window.APP_TRANSLATIONS = ${JSON.stringify(translations)};
     window.PREDEFINED_RULE_SETS = ${JSON.stringify(PREDEFINED_RULE_SETS)};
+    window.SUBSCRIPTION_PROTOCOLS = ${JSON.stringify(SUBSCRIPTION_PROTOCOLS)};
+    window.DEFAULT_PROTOCOL_IDS = ${JSON.stringify(DEFAULT_PROTOCOL_IDS)};
     window.APP_LANG = ${JSON.stringify(lang || 'zh-CN')};
     if (typeof __name === 'undefined') { var __name = function(fn) { return fn; }; }
     (${formLogicFn.toString()})();
@@ -184,10 +188,19 @@ export const Form = (props) => {
                 </div>
               </label>
 
-              <label class="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/30 cursor-pointer">
-                <input type="checkbox" x-model="ssTrojanOnly" class="h-4 w-4 accent-primary-600" />
-                <span class="font-medium text-gray-700 dark:text-gray-300">{t('ssTrojanOnly')}</span>
-              </label>
+              <fieldset class="rounded-lg bg-gray-50 dark:bg-gray-700/30 p-3">
+                <legend class="px-1 font-medium text-gray-700 dark:text-gray-300">{t('keepProtocols')}</legend>
+                <p class="mb-2 text-sm text-gray-500 dark:text-gray-400">{t('keepProtocolsTip')}</p>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {SUBSCRIPTION_PROTOCOLS.map(({ id, label }) => (
+                    <label class="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" value={id} x-model="selectedProtocols"
+                        checked={DEFAULT_PROTOCOL_IDS.includes(id)} class="h-4 w-4 accent-primary-600" />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
 
               <label class="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700/30 hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
                 <span class="font-medium text-gray-700 dark:text-gray-300">{t('enableClashUI')}</span>

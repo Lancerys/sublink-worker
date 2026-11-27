@@ -1,4 +1,6 @@
-import { base64ToBinary } from '../../utils.js';
+import { decodeBase64 } from '../../utils.js';
+
+const decodeAuth = value => decodeBase64(value.replace(/-/g, '+').replace(/_/g, '/'));
 
 function parseServer(serverPart) {
     const match = serverPart.match(/\[([^\]]+)\]:(\d+)/);
@@ -114,14 +116,14 @@ export function parseShadowsocks(url) {
     try {
         let [base64, serverPart] = mainPart.split('@');
         if (!serverPart) {
-            const decodedLegacy = base64ToBinary(mainPart);
+            const decodedLegacy = decodeAuth(mainPart);
             const [methodAndPass, serverInfo] = decodedLegacy.split('@');
             const [method, password] = methodAndPass.split(':');
             const [server, server_port] = parseServer(serverInfo);
             return createConfig(tag, server, server_port, method, password, pluginInfo);
         }
 
-        let decodedParts = base64ToBinary(decodeURIComponent(base64)).split(':');
+        let decodedParts = decodeAuth(decodeURIComponent(base64)).split(':');
         let method = decodedParts[0];
         let password = decodedParts.slice(1).join(':');
         let [server, server_port] = parseServer(serverPart);

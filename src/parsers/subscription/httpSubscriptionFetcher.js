@@ -62,6 +62,8 @@ function normalizeBase64Candidate(text) {
  * @returns {string} - Decoded content
  */
 function decodeContent(text) {
+    // Plain YAML and share links may contain percent-escaped credentials or paths.
+    if (isPlainSubscriptionContent(text)) return text.trim();
     const urlDecodedText = decodeUriComponentIfNeeded(text);
     if (isPlainSubscriptionContent(urlDecodedText)) {
         return urlDecodedText;
@@ -73,7 +75,8 @@ function decodeContent(text) {
     }
 
     try {
-        const decodedText = decodeUriComponentIfNeeded(decodeBase64(base64Candidate));
+        const decoded = decodeBase64(base64Candidate).trim();
+        const decodedText = isPlainSubscriptionContent(decoded) ? decoded : decodeUriComponentIfNeeded(decoded);
         if (isPlainSubscriptionContent(decodedText)) {
             return decodedText;
         }

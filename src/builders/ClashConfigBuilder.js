@@ -47,21 +47,12 @@ function getClashUdpValue(proxy, defaultEnabled = true) {
     return defaultEnabled;
 }
 
-const SS_TROJAN_TYPES = new Set(['shadowsocks', 'trojan']);
-
 export class ClashConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry = false, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true, ssTrojanOnly = false) {
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, groupByCountry = false, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true) {
         if (!baseConfig) {
             baseConfig = CLASH_CONFIG;
         }
         super(inputString, baseConfig, lang, userAgent, groupByCountry, includeAutoSelect);
-        this.ssTrojanOnly = ssTrojanOnly;
-        if (ssTrojanOnly) {
-            // Rebuild groups so they cannot retain references to excluded nodes or providers.
-            delete this.config['proxy-providers'];
-            this.config['proxy-groups'] = [];
-            this.config.proxies = [];
-        }
         this.selectedRules = selectedRules;
         this.customRules = customRules;
         this.countryGroupNames = [];
@@ -77,20 +68,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
      * @returns {boolean} - True if format is Clash YAML
      */
     isCompatibleProviderFormat(format) {
-        return !this.ssTrojanOnly && format === 'clash';
-    }
-
-    applyConfigOverrides(overrides) {
-        // In filtered mode subscriptions supply nodes, not client settings or remote providers.
-        if (!this.ssTrojanOnly) super.applyConfigOverrides(overrides);
-    }
-
-    addCustomItems(items) {
-        if (!this.ssTrojanOnly) return super.addCustomItems(items);
-        super.addCustomItems(items.filter(item => SS_TROJAN_TYPES.has(item?.type)));
-        if (!this.getProxies().length) {
-            throw new InvalidConfigError('No Shadowsocks or Trojan nodes found. Check that the source URL is reachable and contains those protocols.');
-        }
+        return format === 'clash';
     }
 
     /**

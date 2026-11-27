@@ -1,6 +1,7 @@
 import { ProxyParser } from '../parsers/index.js';
 import { createStableProviderName, deepCopy, tryDecodeSubscriptionLines, decodeBase64 } from '../utils.js';
 import { createTranslator } from '../i18n/index.js';
+import { InvalidConfigError } from '../services/errors.js';
 import { generateRules, getOutbounds, PREDEFINED_RULE_SETS } from '../config/index.js';
 
 export class BaseConfigBuilder {
@@ -18,13 +19,46 @@ export class BaseConfigBuilder {
         this.providerNodeNames = [];  // node names from provider subscriptions, for country enumeration only
         this.autoProviderDescriptors = undefined;
         this.subscriptionUserinfo = undefined;
+        this.sourceShareLinks = new WeakMap();
     }
 
     async build() {
-        const customItems = await this.parseCustomItems();
-        this.addCustomItems(customItems);
+        this.addCustomItems(await this.loadSelectedProxies());
+        if (this.protocolFilter && this.getProxyList().length === 0) {
+            throw new InvalidConfigError(this.emptyProtocolMessage);
+        }
         this.addSelectors();
         return this.formatConfig();
+    }
+
+    setProtocolFilter(types, supportedTypes, emptyMessage = 'No nodes match the selected protocols for this format.') {
+        if (!types) return this;
+        this.protocolFilter = new Set(supportedTypes ? types.filter(type => supportedTypes.has(type)) : types);
+        this.emptyProtocolMessage = emptyMessage;
+        // Rebuild groups from the retained nodes instead of keeping unfiltered providers or dangling references.
+        delete this.config['proxy-providers'];
+        delete this.config['outbound-providers'];
+        this.config['proxy-groups'] = [];
+        this.config.proxies = [];
+        if (Array.isArray(this.config.outbounds)) {
+            this.config.outbounds = this.config.outbounds.filter(outbound =>
+                ['direct', 'block', 'dns'].includes(outbound?.type)
+            );
+        }
+        return this;
+    }
+
+    async loadSelectedProxies() {
+        const items = await this.parseCustomItems();
+        return this.protocolFilter ? items.filter(item => this.protocolFilter.has(item?.type)) : items;
+    }
+
+    async parseShareLink(link) {
+        const item = await ProxyParser.parse(link, this.userAgent);
+        // Retain already valid share links when the target also consumes share links.
+        if (item?.server && item?.type && typeof link === 'string') this.sourceShareLinks.set(item, link.trim());
+        if (this.protocolFilter && item?.server && !item.tag) item.tag = `${item.type}-${item.server}`;
+        return item;
     }
 
     async parseCustomItems() {
@@ -101,7 +135,7 @@ export class BaseConfigBuilder {
                             }
 
                             // If format is compatible with target client, use as provider
-                            if (this.isCompatibleProviderFormat(format)) {
+                            if (!this.protocolFilter && this.isCompatibleProviderFormat(format)) {
                                 this.providerUrls.push(originalUrl);
                                 // Content is already fetched; keep node names so country
                                 // groups can be built over provider members later.
@@ -130,7 +164,7 @@ export class BaseConfigBuilder {
                                     if (item && typeof item === 'object' && item.tag) {
                                         parsedItems.push(item);
                                     } else if (typeof item === 'string') {
-                                        const subResult = await ProxyParser.parse(item, this.userAgent);
+                                        const subResult = await this.parseShareLink(item);
                                         if (subResult) {
                                             parsedItems.push(subResult);
                                         }
@@ -145,7 +179,7 @@ export class BaseConfigBuilder {
                 }
 
                 // Non-HTTP URLs (protocol URIs like ss://, vmess://, etc.)
-                const result = await ProxyParser.parse(processedUrl, this.userAgent);
+                const result = await this.parseShareLink(processedUrl);
                 // Handle yamlConfig, singboxConfig, and surgeConfig types (they have the same structure)
                 if (result && typeof result === 'object' && (result.type === 'yamlConfig' || result.type === 'singboxConfig' || result.type === 'surgeConfig')) {
                     if (result.config) {
@@ -165,7 +199,7 @@ export class BaseConfigBuilder {
                         if (item && typeof item === 'object' && item.tag) {
                             parsedItems.push(item);
                         } else if (typeof item === 'string') {
-                            const subResult = await ProxyParser.parse(item, this.userAgent);
+                            const subResult = await this.parseShareLink(item);
                             if (subResult) {
                                 parsedItems.push(subResult);
                             }
@@ -247,7 +281,7 @@ export class BaseConfigBuilder {
     }
 
     applyConfigOverrides(overrides) {
-        if (!overrides || typeof overrides !== 'object') {
+        if (this.protocolFilter || !overrides || typeof overrides !== 'object') {
             return;
         }
 

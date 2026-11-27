@@ -270,18 +270,14 @@ export function parseServerInfo(serverInfo) {
 }
 
 export function parseUrlParams(url) {
-	const [, rest] = url.split('://');
-	const [addressPart, ...remainingParts] = rest.split('?');
-	const paramsPart = remainingParts.join('?');
-
-	const [paramsOnly, ...fragmentParts] = paramsPart.split('#');
-	const searchParams = new URLSearchParams(paramsOnly);
-	const params = Object.fromEntries(searchParams.entries());
-
-	let name = fragmentParts.length > 0 ? fragmentParts.join('#') : '';
+	const rest = url.slice(url.indexOf('://') + 3);
+	const [addressAndQuery, ...fragmentParts] = rest.split('#');
+	const [addressPart, ...queryParts] = addressAndQuery.split('?');
+	const params = Object.fromEntries(new URLSearchParams(queryParts.join('?')));
+	let name = fragmentParts.join('#');
 	try {
 		name = decodeURIComponent(name);
-	} catch (error) { };
+	} catch (error) { }
 
 	return { addressPart, params, name };
 }

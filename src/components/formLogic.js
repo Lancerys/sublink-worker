@@ -85,7 +85,8 @@ export const formLogicFn = (t) => {
             subconverterCopied: false,
             groupByCountry: false,
             includeAutoSelect: true,
-            ssTrojanOnly: false,
+            selectedProtocols: [],
+            protocolOptions: [],
             enableClashUI: false,
             externalController: '',
             externalUiDownloadUrl: '',
@@ -115,6 +116,8 @@ export const formLogicFn = (t) => {
             showFullLinksText: '',
 
             init() {
+                this.protocolOptions = window.SUBSCRIPTION_PROTOCOLS || [];
+                this.selectedProtocols = [...(window.DEFAULT_PROTOCOL_IDS || [])];
                 // Load translations
                 if (window.APP_TRANSLATIONS) {
                     this.processingText = window.APP_TRANSLATIONS.processing;
@@ -364,6 +367,10 @@ export const formLogicFn = (t) => {
             },
 
             async submitForm() {
+                if (!this.selectedProtocols.length) {
+                    alert(window.APP_TRANSLATIONS.selectAtLeastOneProtocol);
+                    return;
+                }
                 this.loading = true;
                 this.shortenedLinks = null; // Reset shortened links when generating new links
                 try {
@@ -375,6 +382,7 @@ export const formLogicFn = (t) => {
                     const origin = window.location.origin;
                     const params = new URLSearchParams();
                     params.append('config', this.input);
+                    params.append('protocols', this.selectedProtocols.join(','));
                     params.append('ua', this.customUA);
                     params.append('selectedRules', JSON.stringify(this.selectedRules));
                     params.append('customRules', JSON.stringify(customRules));
@@ -397,7 +405,7 @@ export const formLogicFn = (t) => {
                     this.generatedLinks = {
                         xray: origin + '/xray?' + queryString,
                         singbox: origin + '/singbox?' + queryString,
-                        clash: origin + '/clash?' + queryString + (this.ssTrojanOnly ? '&ss_trojan_only=true' : ''),
+                        clash: origin + '/clash?' + queryString,
                         surge: origin + '/surge?' + queryString
                     };
 
@@ -619,7 +627,10 @@ export const formLogicFn = (t) => {
 
                 // Extract other parameters
                 this.groupByCountry = params.get('group_by_country') === 'true';
-                this.ssTrojanOnly = params.get('ss_trojan_only') === 'true';
+                const protocols = params.get('protocols');
+                this.selectedProtocols = protocols === null
+                    ? [...(window.DEFAULT_PROTOCOL_IDS || [])]
+                    : protocols.split(',').filter(id => this.protocolOptions.some(option => option.id === id));
                 this.includeAutoSelect = params.get('include_auto_select') !== 'false';
                 this.enableClashUI = params.get('enable_clash_ui') === 'true';
 
@@ -645,7 +656,7 @@ export const formLogicFn = (t) => {
                 }
 
                 // Expand advanced options if any advanced settings are present
-                if (selectedRules || customRules || this.groupByCountry || this.ssTrojanOnly || this.enableClashUI ||
+                if (selectedRules || customRules || this.groupByCountry || protocols !== null || this.enableClashUI ||
                     externalController || externalUiDownloadUrl || ua || configId) {
                     this.showAdvanced = true;
                 }

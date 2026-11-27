@@ -62,6 +62,6 @@ describe('Clash SS/Trojan-only export', () => {
 
     it('shows the setting on the home page', async () => {
         const res = await createApp().request('/');
-        expect(await res.text()).toContain('Clash 仅保留 Shadowsocks 和 Trojan');
+        expect(await res.text()).toContain('保留节点协议');
     });
 });

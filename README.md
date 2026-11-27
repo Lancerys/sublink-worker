@@ -67,9 +67,11 @@ Sing-Box • Clash • Xray/V2Ray • Surge
 - Multi-language support (Chinese, English, Persian, Russian)
 - Web interface with predefined rule sets and customizable policy groups
 
-## Clash: Keep Only Shadowsocks and Trojan
+## Filter Nodes by Protocol
 
-Under Advanced options → General settings, select **Clash: keep only Shadowsocks and Trojan**. This adds `ss_trojan_only=true` to the Clash output link. The Worker downloads and filters the source on each subscription refresh, rather than asking the client to import the unfiltered source. Policy groups are rebuilt using the retained nodes; the original source stays unchanged. Leave the option off to keep the default behavior.
+In **Advanced options → General settings → Keep node protocols**, check the protocols to keep. New links default to Shadowsocks and Trojan. The same selection is applied to the Clash, sing-box, Surge, and Xray/V2Ray output links. Each converter emits only nodes it supports; the Worker filters the fetched nodes itself rather than forwarding an unfiltered provider.
+
+For API calls, use `protocols=ss,trojan` (comma-separated IDs: `ss`, `trojan`, `vmess`, `vless`, `hysteria2`, `tuic`, `anytls`). Existing links without the parameter retain their original behavior, including Clash links using `ss_trojan_only=true`.
 
 ## 🤝 Contributing
 

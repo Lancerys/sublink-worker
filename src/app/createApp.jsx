@@ -14,9 +14,13 @@ import { encodeBase64, tryDecodeSubscriptionLines } from '../utils.js';
 import { APP_NAME, APP_SUBTITLE } from '../constants.js';
 import { ShortLinkService } from '../services/shortLinkService.js';
 import { ConfigStorageService } from '../services/configStorageService.js';
-import { ServiceError, MissingDependencyError } from '../services/errors.js';
+import { ServiceError, MissingDependencyError, InvalidPayloadError, InvalidConfigError } from '../services/errors.js';
 import { normalizeRuntime } from '../runtime/runtimeConfig.js';
 import { PREDEFINED_RULE_SETS, SING_BOX_CONFIG, SING_BOX_CONFIG_V1_11, generateSubconverterConfig } from '../config/index.js';
+
+import { BaseConfigBuilder } from '../builders/BaseConfigBuilder.js';
+import { SUBSCRIPTION_PROTOCOLS, SURGE_PROTOCOL_TYPES, XRAY_PROTOCOL_TYPES } from '../config/protocolFilter.js';
+import { encodeShareLink } from '../parsers/encodeShareLink.js';
 
 const DEFAULT_USER_AGENT = 'curl/7.74.0';
 
@@ -113,6 +117,7 @@ export function createApp(bindings = {}) {
                 singboxConfigVersion,
                 includeAutoSelect
             );
+            builder.setProtocolFilter(readProtocolFilter(c));
             await builder.build();
             const userinfo = builder.getSubscriptionUserinfo();
             if (userinfo) {
@@ -141,7 +146,6 @@ export function createApp(bindings = {}) {
             const externalUiDownloadUrl = c.req.query('external_ui_download_url');
             const configId = c.req.query('configId');
             const lang = c.get('lang');
-            const ssTrojanOnly = parseBooleanFlag(c.req.query('ss_trojan_only'));
 
             let baseConfig;
             if (configId?.startsWith('clash_')) {
@@ -160,9 +164,11 @@ export function createApp(bindings = {}) {
                 enableClashUI,
                 externalController,
                 externalUiDownloadUrl,
-                includeAutoSelect,
-                ssTrojanOnly
+                includeAutoSelect
             );
+            const legacy = c.req.query('protocols') === undefined && parseBooleanFlag(c.req.query('ss_trojan_only'));
+            builder.setProtocolFilter(readProtocolFilter(c, legacy), undefined,
+                legacy ? 'No Shadowsocks or Trojan nodes found. Check that the source URL is reachable and contains those protocols.' : undefined);
             await builder.build();
             const userinfo = builder.getSubscriptionUserinfo();
             const headers = { 'Content-Type': 'text/yaml; charset=utf-8' };
@@ -207,6 +213,7 @@ export function createApp(bindings = {}) {
                 includeAutoSelect
             );
             builder.setSubscriptionUrl(c.req.url);
+            builder.setProtocolFilter(readProtocolFilter(c), SURGE_PROTOCOL_TYPES);
             await builder.build();
 
             const userinfo = builder.getSubscriptionUserinfo();
@@ -266,6 +273,23 @@ export function createApp(bindings = {}) {
         const inputString = c.req.query('config');
         if (!inputString) {
             return c.text('Missing config parameter', 400);
+        }
+
+        if (c.req.query('protocols') !== undefined) {
+            try {
+                const userAgent = c.req.query('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
+                const input = new BaseConfigBuilder(inputString, {}, c.get('lang'), userAgent);
+                input.setProtocolFilter(readProtocolFilter(c), XRAY_PROTOCOL_TYPES);
+                const nodes = await input.loadSelectedProxies();
+                const links = [...new Set(nodes.map(node => input.sourceShareLinks.get(node) || encodeShareLink(node)).filter(Boolean))];
+                if (!links.length) throw new InvalidConfigError('No nodes match the selected protocols for this format.');
+                const headers = {};
+                const userinfo = input.getSubscriptionUserinfo();
+                if (userinfo) headers['subscription-userinfo'] = userinfo;
+                return c.text(encodeBase64(links.join('\n')), 200, headers);
+            } catch (error) {
+                return handleError(c, error, runtime.logger);
+            }
         }
 
         const proxylist = inputString.split('\n');
@@ -446,6 +470,17 @@ function parseJsonArray(raw) {
     } catch {
         return [];
     }
+}
+
+function readProtocolFilter(c, legacyClashFilter = false) {
+    const selection = c.req.query('protocols');
+    if (selection === undefined) return legacyClashFilter ? ['shadowsocks', 'trojan'] : null;
+
+    const ids = new Set(selection.split(',').map(value => value.trim().toLowerCase()));
+    if ([...ids].some(id => !SUBSCRIPTION_PROTOCOLS.some(protocol => protocol.id === id))) {
+        throw new InvalidPayloadError('Select at least one valid protocol.');
+    }
+    return SUBSCRIPTION_PROTOCOLS.filter(protocol => ids.has(protocol.id)).map(protocol => protocol.type);
 }
 
 function parseBooleanFlag(value) {
